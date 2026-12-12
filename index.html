@@ -546,7 +546,7 @@ $('sform').addEventListener('submit', ev => {
   if (show.includes('title')) { a.title = $('s-title').value.trim(); a.min = $('s-min').value; a.allDay = $('s-allday').checked; a.place = $('s-place').value.trim(); a.people = [...document.querySelectorAll('#s-people input:checked')].map(i => i.value); }
   if (!show.includes('class') && !a.allDay && !a.time) { msg('始まりの時間を入れるか、終日にしてください', false); return; }
   const btn = $('s-send'); btn.disabled = true; msg('登録しています…');
-  call('addEvent', a).then(r => { S.events = r; drawEvents(); msg(S.me.role === 'イントラ' ? '申請しました。運営が確定すると知らせが届きます' : (a.furis && a.furis.length > 1 ? '登録しました。振替日を決めるまで「申請中」で残ります。候補から選んで確定してください' : '登録しました。知らせが届きます'), true); S.picks = []; drawPicks(); $('slotList').replaceChildren(); ['s-guest', 's-memo', 's-title', 's-place', 's-furi', 's-furitime', 's-furi2', 's-furitime2', 's-furi3', 's-furitime3', 's-pubdate', 's-time'].forEach(id => { $(id).value = ''; }); })
+  call('addEvent', a).then(r => { S.events = r; drawEvents(); msg(!S.me.canConfirm && ['休講', '代講', '振替'].includes(a.kind) ? '申請しました。MIKAが確定すると知らせが届きます' : (a.furis && a.furis.length > 1 ? '登録しました。振替日を決めるまで「申請中」で残ります。候補から選んで確定してください' : '登録しました。知らせが届きます'), true); S.picks = []; drawPicks(); $('slotList').replaceChildren(); ['s-guest', 's-memo', 's-title', 's-place', 's-furi', 's-furitime', 's-furi2', 's-furitime2', 's-furi3', 's-furitime3', 's-pubdate', 's-time'].forEach(id => { $(id).value = ''; }); })
     .catch(e => msg('登録できませんでした：' + e, false)).finally(() => { btn.disabled = false; });
 });
 }
