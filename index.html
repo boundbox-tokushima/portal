@@ -151,7 +151,9 @@ th{color:var(--muted);font-size:14px}
       <a class="tile" href="#schedule"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>スケジュール<small>休講・代講・体験・打ち合わせ</small></a>
     </div>
         <div class="card"><b>体験の予約が決まったら</b><p class="muted" style="margin:4px 0 8px">フォームのリンクをLINEで送ってください。フォームで「体験に来る日」まで入ると、カレンダーに入り、担当の先生に自動で知らせます。</p>
-      <button class="btn" id="copyForm" type="button">フォームのリンクをコピー</button></div>
+      <button class="btn" id="copyForm" type="button">文章とリンクをコピー</button> <button class="btn ghost" id="editMsg" type="button" hidden>文章を編集</button>
+      <div id="msgBox" hidden style="margin-top:10px"><textarea id="msgText" rows="8" style="width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:12px"></textarea><p class="muted" style="margin:6px 0">{リンク} と書いた所に、フォームのリンクが入ります。</p><button class="btn" id="msgSave" type="button">保存</button> <button class="btn ghost" id="msgCancel" type="button">やめる</button></div>
+      <pre id="msgPrev" class="muted" style="white-space:pre-wrap;font:inherit;font-size:13px;margin:10px 0 0;background:#F3F5F9;border-radius:12px;padding:10px"></pre></div>
     <div class="card" id="linecard"><b>LINEで知らせを受け取る</b><p class="muted" style="margin:4px 0 8px">体験の予約・休講や代講・あしたの予定（毎晩20時）が、BOUND BOX の連絡用LINEに届きます。最初に1回だけ、LINEとつなぎます。</p>
       <div id="lineBody"><button class="btn" id="lineBtn" type="button">LINEとつなぐ</button></div></div>
   </div>
@@ -236,7 +238,7 @@ window.addEventListener('hashchange', route);
 
 window.onD3 = () => { try { if (S.att) drawChart(); } catch (e) {} };
 function start(r){
-  S.me = r.me; S.classes = r.classes; S.events = r.events || null;
+  S.me = r.me; S.classes = r.classes; S.events = r.events || null; if (r.trialMsg) S.trialMsg = r.trialMsg;
   $('boot').hidden = true; $('homebody').hidden = false; $('tabs').hidden = false;
   $('whoami').textContent = r.me.name + '（' + r.me.role + '）';
   if (r.me.role === 'スタッフ') { $('tab-att').hidden = true; $('tile-att').hidden = true; }
@@ -244,13 +246,14 @@ function start(r){
   setupSchedule();
   route();
   if (S.events) drawEvents(); else loadEvents();
+  drawMsg();
 }
 let snap = null; try { snap = JSON.parse(localStorage.getItem('bb_snap_' + K) || 'null'); } catch (e) {}
 if (snap && snap.me) { try { start(snap); } catch (e) { snap = null; } }
 call('boot').then(r => {
   if (!snap) { start(r); return; }
   const same = JSON.stringify(snap.me) === JSON.stringify(r.me) && JSON.stringify(snap.classes) === JSON.stringify(r.classes);
-  S.me = r.me; S.classes = r.classes; S.events = r.events; drawEvents();
+  S.me = r.me; S.classes = r.classes; S.events = r.events; S.trialMsg = r.trialMsg; drawEvents(); drawMsg();
   if (!same) location.reload();
 }).catch(e => { try { localStorage.removeItem('bb_snap_' + K); } catch (x) {} $('homebody').hidden = true; $('tabs').hidden = true; $('boot').hidden = false; $('boot').className = 'err'; $('boot').textContent = e; });
 route();
@@ -349,7 +352,13 @@ function checkSlot(dId, tId, oId){
 }
 ['s-date', 's-time', 's-furi', 's-furitime', 's-furi2', 's-furitime2', 's-furi3', 's-furitime3', 's-class'].forEach(id => $(id).addEventListener('change', checkSlots));
 ['s-date', 's-class'].forEach(id => $(id).addEventListener('change', () => { if ($('slotList').children.length) { S.slots = null; S.picks = []; syncPicks(); $('slotList').replaceChildren(); $('slotBtn').textContent = 'カレンダーで空きを見る'; } }));
-$('copyForm').addEventListener('click', async () => { const b = $('copyForm'); try { await navigator.clipboard.writeText('https://forms.gle/iAc2CSuYpCSWhew47'); b.textContent = 'コピーしました'; } catch (e) { b.textContent = 'https://forms.gle/iAc2CSuYpCSWhew47'; } setTimeout(() => { b.textContent = 'フォームのリンクをコピー'; }, 2500); });
+const FORM_LINK = 'https://forms.gle/iAc2CSuYpCSWhew47';
+const msgFull = () => { const t = S.trialMsg || '{リンク}'; return t.indexOf('{リンク}') >= 0 ? t.split('{リンク}').join(FORM_LINK) : t + '\n' + FORM_LINK; };
+function drawMsg(){ $('msgPrev').textContent = msgFull(); if (S.me && (S.me.role === '経営' || S.me.role === '運営')) $('editMsg').hidden = false; }
+$('copyForm').addEventListener('click', async () => { const b = $('copyForm'); try { await navigator.clipboard.writeText(msgFull()); b.textContent = 'コピーしました。LINEに貼り付けてください'; } catch (e) { b.textContent = 'コピーできませんでした。下の文を長押ししてコピーしてください'; } setTimeout(() => { b.textContent = '文章とリンクをコピー'; }, 3000); });
+$('editMsg').addEventListener('click', () => { $('msgText').value = S.trialMsg || ''; $('msgBox').hidden = false; $('editMsg').hidden = true; });
+$('msgCancel').addEventListener('click', () => { $('msgBox').hidden = true; $('editMsg').hidden = false; });
+$('msgSave').addEventListener('click', () => { const b = $('msgSave'); b.disabled = true; b.textContent = '保存中…'; call('msgSet', $('msgText').value).then(t => { S.trialMsg = t; $('msgBox').hidden = true; drawMsg(); }).catch(e => alert(e)).finally(() => { b.disabled = false; b.textContent = '保存'; }); });
 
 function loadRoster(){ call('roster').then(r => { S.roster = r; drawRoster(); }).catch(e => { $('rlist').replaceChildren(el('div', 'err', e)); }); }
 const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/\s/g, '');
@@ -479,7 +488,7 @@ function paintKinds(){
 function loadEvents(){ call('events').then(r => { S.events = r; drawEvents(); }).catch(e => $('elist').replaceChildren(el('div', 'err', e))); }
 function fmtC(x){ const m = String(x).match(/(\d{4})-(\d{2})-(\d{2})\s*(\d{1,2}:\d{2})?/); if (!m) return x; const d = new Date(m[1] + '-' + m[2] + '-' + m[3] + 'T00:00:00'); return (+m[2]) + '/' + (+m[3]) + '（' + '日月火水木金土'[d.getDay()] + '）' + (m[4] ? ' ' + m[4] : ''); }
 function drawEvents(){
-  try { localStorage.setItem('bb_snap_' + K, JSON.stringify({me: S.me, classes: S.classes, events: S.events})); } catch (e) {}
+  try { localStorage.setItem('bb_snap_' + K, JSON.stringify({me: S.me, classes: S.classes, events: S.events, trialMsg: S.trialMsg})); } catch (e) {}
   const RS = {'参加': '○参加', '不参加': '×不参加', '未定': '△未定', '未回答': '未回答'};
   const WD = '日月火水木金土'; const out = []; let last = '';
   if (!S.events.length) out.push(el('div', 'card', 'これからの予定はまだありません'));
