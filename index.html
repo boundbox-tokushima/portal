@@ -360,7 +360,7 @@ function buildMcal(){
   if (!S.calMonth) S.calMonth = new Date(base);
   const m0 = S.calMonth; const y = m0.getFullYear(), mo = m0.getMonth();
   const key = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const by = {}; S.events.forEach(e => { const k = e.start.slice(0, 10); (by[k] = by[k] || []).push(e); });
+  const by = {}; S.events.filter(e => !/・申請中】/.test(e.title)).forEach(e => { const k = e.start.slice(0, 10); (by[k] = by[k] || []).push(e); });  
   const head = el('div', 'mc-head'); const prev = el('button', '', '‹'), next = el('button', '', '›');
   prev.setAttribute('aria-label', '前の月'); next.setAttribute('aria-label', '次の月');
   prev.disabled = m0 <= base; next.disabled = (y - base.getFullYear()) * 12 + mo - base.getMonth() >= 2;
@@ -653,21 +653,22 @@ function drawEvents(){
     if (day !== last) { out.push(el('div', 'day', day)); last = day; }
     const k = (e.title.match(/^【(.+?)(・申請中)?】/) || [])[1] || '';
     const pending = /・申請中】/.test(e.title);
+    const waiting = pending || (/振替候補：/.test(e.desc) && !/振替日：/.test(e.desc));
     const it = el('div', 'ev');
     const tg = el('span', 'tg', k + (pending ? '（申請中）' : '')); tg.style.background = KIND[k] || '#6B7280';
     const acts = el('span', 'acts');
     const cands = (e.desc.match(/振替候補：[^\n]+/g) || []).map(x => x.slice(5).trim());
     let pickSel = null;
-    if (pending && cands.length && S.me.canConfirm) { pickSel = document.createElement('select'); pickSel.setAttribute('aria-label', '振替日を選ぶ'); pickSel.append(new Option('振替日を選んでください', '__'), ...cands.map(x => new Option('振替：' + fmtC(x) + '　確認中…', x)), new Option('振替なし（休講だけ）', ''));
+    if (waiting && cands.length && S.me.canConfirm) { pickSel = document.createElement('select'); pickSel.setAttribute('aria-label', '振替日を選ぶ'); pickSel.append(new Option('振替日を選んでください', '__'), ...cands.map(x => new Option('振替：' + fmtC(x) + '　確認中…', x)), new Option('振替なし（休講だけ）', ''));
       const cl = (e.desc.match(/クラス：([^\n]+)/) || [])[1] || ''; const ci = S.classes.findIndex(c => c.camp + ' ' + c.cls === cl);
       if (ci >= 0) [...pickSel.options].forEach(o => { if (!o.value || o.value === '__') return; const [dd, tt] = o.value.split(' '); call('studioDay', {date: dd, cls: String(ci)}).then(r => { const toM = x => { const m = String(x).match(/(\d+):(\d+)/); return m ? +m[1] * 60 + +m[2] : null; }; const s = toM(tt || r.start); const hit = s == null ? null : r.busy.find(b => !b.off && b.s < s + r.min && s < b.e); o.textContent = '振替：' + fmtC(o.value) + (hit ? '　✗使えない（' + hit.label + '）' : '　✓空き'); o.disabled = !!hit; if (!hit && pickSel.value === '__') pickSel.value = o.value; }).catch(() => {}); }); }
-    if (pending && !S.me.canConfirm) it.append(el('div', 'gs', 'MIKAの確定待ちです'));
-    if (pending && S.me.canConfirm) { const ok = el('button', '', '確定する'); ok.style.color = '#16A34A'; ok.onclick = () => { if (pickSel && pickSel.value === '__') { ok.textContent = '振替日を選んでください'; return; } ok.disabled = true; call('confirmEvent', pickSel ? {id: e.id, pick: pickSel.value} : e.id).then(r => { S.events = r; drawEvents(); }).catch(err => { ok.disabled = false; ok.textContent = err; }); }; acts.append(ok); }
+    if (waiting && !S.me.canConfirm) it.append(el('div', 'gs', 'MIKAの確定待ちです'));
+    if (waiting && S.me.canConfirm) { const ok = el('button', '', '確定する'); ok.style.color = '#16A34A'; ok.onclick = () => { if (pickSel && pickSel.value === '__') { ok.textContent = '振替日を選んでください'; return; } ok.disabled = true; call('confirmEvent', pickSel ? {id: e.id, pick: pickSel.value} : e.id).then(r => { S.events = r; drawEvents(); }).catch(err => { ok.disabled = false; ok.textContent = err; }); }; acts.append(ok); }
     if (S.me.role === '経営' || S.me.role === '運営' || e.desc.indexOf('登録：' + S.me.name) >= 0) { const del = el('button', '', '取り消す'); del.style.color = '#DC2626'; del.onclick = () => { if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = '本当に取り消す'; return; } del.disabled = true; call('deleteEvent', e.id).then(r => { S.events = r; drawEvents(); }).catch(err => { del.disabled = false; del.textContent = err; }); }; acts.append(del); }
     it.append(el('span', 't', e.allDay ? '終日' : pad(s.getHours()) + ':' + pad(s.getMinutes())), tg, el('span'), acts, el('div', 'nm', e.title.replace(/^【.+?】/, '')));
     const decided = (e.desc.match(/振替日：([^\n]+)/) || [])[1];
-    if (pending && cands.length) it.append(el('div', 'gs', '振替の候補：' + cands.map(fmtC).join('／')));
-    if (pending && e.overlaps && e.overlaps.length) e.overlaps.forEach(w => it.append(el('div', 'gs warn', '⚠ ' + w)));
+    if (waiting && cands.length) it.append(el('div', 'gs', '振替の候補：' + cands.map(fmtC).join('／')));
+    if (waiting && e.overlaps && e.overlaps.length) e.overlaps.forEach(w => it.append(el('div', 'gs warn', '⚠ ' + w)));
     else if (decided) it.append(el('div', 'gs', '振替：' + fmtC(decided.trim()) + ' に決まりました'));
     if (pickSel) { const pw = el('div', 'reply'); pw.append(pickSel); it.append(pw); }
     const gs = e.guests.map(g => g.name + ' ' + (RS[g.st] || g.st));
@@ -680,6 +681,15 @@ function drawEvents(){
         rr.append(b);
       });
       it.append(rr);
+    }
+    if (k === '休講' && !/振替日：/.test(e.desc) && (S.me.role === '経営' || S.me.role === '運営' || e.mine)) {
+      const fb = el('button', 'btn ghost', cands.length ? '振替の候補を出し直す' : '振替の候補を出す'); fb.style.marginTop = '8px'; fb.type = 'button';
+      fb.onclick = () => { const p = el('div', 'gs'); p.style.cssText = 'display:flex;flex-direction:column;gap:6px;margin-top:8px';
+        const rows = [0, 1, 2].map(i => { const r = el('div', ''); r.style.cssText = 'display:flex;gap:6px'; const d = document.createElement('input'); d.type = 'date'; const t = document.createElement('input'); t.type = 'time'; t.step = 900; r.append(d, t); p.append(r); return [d, t]; });
+        const send = el('button', 'btn', '候補を送る'); send.type = 'button'; const er = el('div', 'gs', '時間を空けると、いつものクラスの時間になります。3つまで出せます。');
+        send.onclick = () => { send.disabled = true; call('addCands', {id: e.id, furis: rows.map(([d, t]) => ({date: d.value, time: t.value})).filter(f => f.date)}).then(r => { S.events = r; drawEvents(); }).catch(err => { er.textContent = err; send.disabled = false; }); };
+        p.append(send, er); fb.replaceWith(p); };
+      it.append(fb);
     }
     { const who = (e.desc.match(/登録：([^\n]+)/) || [])[1] || ''; const cd = new Date(e.created); it.append(el('div', 'gs', '入力：' + (cd.getMonth() + 1) + '/' + cd.getDate() + ' ' + String(cd.getHours()).padStart(2, '0') + ':' + String(cd.getMinutes()).padStart(2, '0') + (who ? '（' + who + '）' : ''))); }
     out.push(it);
