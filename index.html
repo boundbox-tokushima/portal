@@ -695,6 +695,16 @@ function drawEvents(){
         p.append(send, er); fb.replaceWith(p); };
       it.append(fb);
     }
+    if (S.me.role === '経営' || S.me.role === '運営' || e.desc.indexOf('登録：' + S.me.name) >= 0) {
+      const mb = el('button', 'btn ghost', '日にち・時間を直す'); mb.style.cssText = 'margin-top:8px;margin-left:6px'; mb.type = 'button';
+      mb.onclick = () => { const p = el('div', 'gs'); p.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px';
+        const d = document.createElement('input'); d.type = 'date'; d.value = e.start.slice(0, 10); d.style.flex = '1 1 140px';
+        const t = document.createElement('input'); t.type = 'time'; t.step = 900; t.value = e.allDay ? '' : e.start.slice(11, 16); t.style.flex = '1 1 100px';
+        const ok = el('button', 'btn', '直す'); ok.type = 'button'; const er = el('div', 'gs', '担当の先生と運営に、変わったことがLINEで届きます。'); er.style.flexBasis = '100%';
+        ok.onclick = () => { ok.disabled = true; call('moveEvent', {id: e.id, date: d.value, time: t.value}).then(r => { S.events = r; drawEvents(); }).catch(err => { er.textContent = err; ok.disabled = false; }); };
+        p.append(d, t, ok, er); mb.replaceWith(p); };
+      it.append(mb);
+    }
     { const who = (e.desc.match(/登録：([^\n]+)/) || [])[1] || ''; const cd = new Date(e.created); it.append(el('div', 'gs', '入力：' + (cd.getMonth() + 1) + '/' + cd.getDate() + ' ' + String(cd.getHours()).padStart(2, '0') + ':' + String(cd.getMinutes()).padStart(2, '0') + (who ? '（' + who + '）' : ''))); }
     out.push(it);
   });
