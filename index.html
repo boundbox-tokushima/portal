@@ -583,7 +583,7 @@ function drawAtt(){
     const now = sum(S.month), pi = months.indexOf(S.month), prev = pi > 0 ? sum(months[pi - 1]) : null;
     const kp = el('div', 'kpis');
     const card = (k, val, diff) => { const d = el('div', 'card'); d.append(el('div', 'k', k), el('div', 'v', val)); if (diff !== undefined) { const p = el('div', 'muted', '前月から '); p.append(el('span', diff > 0 ? 'up' : diff < 0 ? 'down' : '', diff == null ? '比べられません' : (diff > 0 ? '+' : diff < 0 ? '−' : '±') + Math.abs(diff) + '人')); d.append(p); } return d; };
-    kp.append(card(S.tch + '・' + mlab(S.month) + 'の動員', now.n + '人', prev && prev.k ? now.n - prev.n : null), card('レッスン回数', now.c + '回'), card('1回平均', now.c ? (Math.round(now.n / now.c * 10) / 10) + '人' : '—'));
+    kp.append(card('1回平均', now.c ? (Math.round(now.n / now.c * 10) / 10) + '人' : '—'), card(S.tch + '・' + mlab(S.month) + 'の動員', now.n + '人', prev && prev.k ? now.n - prev.n : null), card('レッスン回数', now.c + '回'));
     out.push(kp);
   }
   const c = S.tch && !A.own ? null : A.months.find(r => r['月'] === S.month);
@@ -591,7 +591,7 @@ function drawAtt(){
     const kp = el('div', 'kpis');
     const card = (k, val, diff) => { const d = el('div', 'card'); d.append(el('div', 'k', k), el('div', 'v', val)); if (diff !== undefined) { const p = el('div', 'muted', '前月から '); const s = el('span', diff > 0 ? 'up' : diff < 0 ? 'down' : '', diff == null || diff === '' ? '比べられません' : (diff > 0 ? '+' : diff < 0 ? '−' : '±') + Math.abs(diff) + '人'); p.append(s); d.append(p); } return d; };
     const early = S.month < '2026-09';
-    kp.append(card(mlab(S.month) + 'の動員数', c['動員合計'] + '人', c['前月差_動員合計']), card('実人数', early ? '記録なし' : c['実人数合計'] + '人', early ? null : c['前月差_実人数合計']), card('レッスン回数', c['回数合計'] + '回'));
+    kp.append(card('1回平均', +c['回数合計'] ? (Math.round(c['動員合計'] / c['回数合計'] * 10) / 10) + '人' : '—'), card(mlab(S.month) + 'の動員数', c['動員合計'] + '人', c['前月差_動員合計']), card('実人数', early ? '記録なし' : c['実人数合計'] + '人', early ? null : c['前月差_実人数合計']), card('レッスン回数', c['回数合計'] + '回'));
     out.push(kp);
     const t = document.createElement('table'); t.innerHTML = '<thead><tr><th>校舎</th><th class="r">動員</th><th class="r">回数</th><th class="r">実人数</th></tr></thead>';
     const tb = document.createElement('tbody');
@@ -600,10 +600,10 @@ function drawAtt(){
     const ch = el('div', 'chart'); ch.id = 'chart'; out.push(el('h2', '', '動員数の推移'), ch);
   }
   out.push(el('h2', '', A.own ? '自分のクラス（' + mlab(S.month) + '）' : (S.tch ? S.tch + 'のクラス（' : 'クラスごと（') + mlab(S.month) + '）'));
-  const rs = A.classes.filter(r => r.m === S.month && (!S.tch || A.own || r.t === S.tch)).sort((a, b) => b.n - a.n);
+  const rs = A.classes.filter(r => r.m === S.month && (!S.tch || A.own || r.t === S.tch)).sort((a, b) => (+b.avg || 0) - (+a.avg || 0) || b.n - a.n);
   const list = el('div', 'list two-col');
   if (!rs.length) list.append(el('div', 'card', 'この月の記録はまだありません'));
-  rs.forEach(r => { const it = el('div', 'ci'); const n = el('div', 'n'); n.append(el('b', '', r.n + '人'), el('small', '', r.c + '回・平均 ' + r.avg + '人')); it.append(el('div', 'nm', r.cls), el('div', 'mt', r.camp + '・' + r.t), n); list.append(it); });
+  rs.forEach(r => { const it = el('div', 'ci'); const n = el('div', 'n'); n.append(el('b', '', '平均 ' + r.avg + '人'), el('small', '', '合計 ' + r.n + '人・' + r.c + '回')); it.append(el('div', 'nm', r.cls), el('div', 'mt', r.camp + '・' + r.t), n); list.append(it); });
   out.push(list);
   box.replaceChildren(...out);
   if (c) drawChart();
