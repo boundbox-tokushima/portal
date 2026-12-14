@@ -128,6 +128,9 @@ th{color:var(--muted);font-size:14px}
 .cal .cd.warn{box-shadow:inset 0 -5px 0 #F59E0B}
 .chip.warn{border-color:#F59E0B;background:#FEF3C7}
 .gs.warn{color:#B45309;font-weight:700}
+.tile.pay .ico{background:#DCFCE7}.tile.pay .ico svg{stroke:#16A34A}
+.pin{font:inherit;font-size:28px;letter-spacing:12px;text-align:center;width:180px;padding:8px;border:1px solid var(--line);border-radius:12px}
+.paylist a,.paylist button{display:block;width:100%;text-align:left;margin:8px 0}
 .tile.evt .ico{background:#FCE7F3}.tile.evt .ico svg{stroke:#DB2777}
 </style>
 </head>
@@ -151,6 +154,7 @@ th{color:var(--muted);font-size:14px}
       <a class="tile" href="#attendance" id="tile-att"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/></svg></span>レッスン動員<small id="att-sub">校舎・クラスごと</small></a>
       <a class="tile" href="#schedule"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>スケジュール<small>休講・代講・体験・打ち合わせ</small></a>
       <a class="tile evt" href="#events"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg></span>イベント<small>発表会の座席・クラス紹介</small></a>
+      <a class="tile pay" href="#pay"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 10h17M7 15h4"/></svg></span>支払明細<small>自分の分だけ・暗証番号</small></a>
     </div>
         <div class="card"><b>体験の予約が決まったら</b><p class="muted" style="margin:4px 0 8px">フォームのリンクをLINEで送ってください。フォームで「体験に来る日」まで入ると、カレンダーに入り、担当の先生に自動で知らせます。</p>
       <button class="btn" id="copyForm" type="button">文章とリンクをコピー</button> <button class="btn ghost" id="editMsg" type="button" hidden>文章を編集</button>
@@ -170,6 +174,10 @@ th{color:var(--muted);font-size:14px}
 
 <main id="v-attendance" class="wrap" hidden>
   <div id="att"></div>
+</main>
+
+<main id="v-pay" class="wrap" hidden>
+  <div class="card" id="payBox" style="max-width:520px"><div class="loading">読み込み中…</div></div>
 </main>
 
 <main id="v-events" class="wrap" hidden>
@@ -232,7 +240,7 @@ const pad = n => String(n).padStart(2, '0');
 const mlab = m => m ? (+m.slice(5)) + '月' : '';
 const KIND = {'体験': '#16A34A', '見学': '#0D9488', '代講': '#CA8A04', '休講': '#DC2626', '振替': '#EA580C', '打ち合わせ': '#2563EB', 'イベント': '#9333EA', '外部イベント': '#6B7280'};
 const SHOW = {'体験': ['class', 'guest'], '見学': ['class', 'guest'], '代講': ['class', 'sub'], '休講': ['class', 'furi'], '振替': ['class', 'slot'], '打ち合わせ': ['title', 'len', 'people', 'place'], 'イベント': ['title', 'len', 'people', 'place', 'pub'], '外部イベント': ['title', 'len', 'people', 'place']};
-const VIEWS = {home: 'ポータル', members: '会員名簿', attendance: '動員', schedule: 'スケジュール', events: 'イベント'};
+const VIEWS = {home: 'ポータル', members: '会員名簿', attendance: '動員', schedule: 'スケジュール', events: 'イベント', pay: '支払明細'};
 
 function route(){
   const v = VIEWS[(location.hash || '#home').slice(1)] ? (location.hash || '#home').slice(1) : 'home';
@@ -243,10 +251,46 @@ function route(){
   if (!S.me) return;
   if (v === 'members' && !S.roster && S.me && S.me.role !== 'イントラ') loadRoster();
   if (v === 'attendance') { if (!S.att) loadAtt(); else drawAtt(); }
+  if (v === 'pay') drawPay();
   if (v === 'schedule') { if (!S.events) loadEvents(); else drawBadge(); setTimeout(() => { markSeen(); drawBadge(); }, 1500); }
 }
 window.addEventListener('hashchange', route);
 
+ 
+let PAYPIN = '';
+function drawPay(){
+  const box = $('payBox'); box.replaceChildren(el('div', 'loading', '読み込み中…'));
+  call('payState').then(st => {
+    box.replaceChildren(el('b', '', '支払明細'));
+    const msg = el('p', 'muted', ''); msg.style.margin = '6px 0 10px';
+    const inp = () => { const i = document.createElement('input'); i.type = 'password'; i.inputMode = 'numeric'; i.maxLength = 4; i.autocomplete = 'off'; i.className = 'pin'; return i; };
+    if (!st.hasPin) {
+      msg.textContent = '自分の明細だけが見られます。はじめに、4けたの暗証番号を決めてください（1111や1234などは使えません）。';
+      const a = inp(), b = inp(); const go = el('button', 'btn', 'この番号にする'); const err = el('p', 'err', '');
+      go.onclick = () => { if (a.value !== b.value) { err.textContent = '2回の番号が同じになっていません'; return; } go.disabled = true; call('paySet', {pin: a.value}).then(() => { PAYPIN = a.value; drawPay(); }).catch(e => { err.textContent = e; go.disabled = false; }); };
+      box.append(msg, el('div', 'muted', '暗証番号'), a, el('div', 'muted', 'もう一度'), b, el('div', ''), go, err);
+      return;
+    }
+    const list = el('div', 'paylist');
+    const load = pin => call('payList', {pin: pin}).then(fs => {
+      PAYPIN = pin; msg.textContent = fs.length ? '見たい月を押してください。' : 'まだ明細がありません。';
+      list.replaceChildren(...fs.map(f => { const b = el('button', 'btn ghost', f.month.replace('-', '年') + '月分'); b.onclick = () => openPay(f, b); return b; }));
+    });
+    if (PAYPIN) { box.append(msg, list); load(PAYPIN).catch(e => { PAYPIN = ''; drawPay(); }); return; }
+    msg.textContent = '暗証番号を入れてください。';
+    const a = inp(); const go = el('button', 'btn', 'ひらく'); const err = el('p', 'err', '');
+    go.onclick = () => { go.disabled = true; err.textContent = ''; load(a.value).then(() => { a.remove(); go.remove(); }).catch(e => { err.textContent = e; go.disabled = false; }); };
+    box.append(msg, a, el('div', ''), go, err, list, el('p', 'muted', '暗証番号を忘れたときは、ITSUJI か MIKA に「暗証番号を消して」と伝えてください。'));
+  }).catch(e => box.replaceChildren(el('div', 'err', e)));
+}
+function openPay(f, b){
+  const label = b.textContent; b.disabled = true; b.textContent = '読み込み中…';
+  call('payGet', {pin: PAYPIN, id: f.id}).then(r => {
+    const bin = atob(r.b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u], {type: 'application/pdf'}));
+    const a = el('a', 'btn', label + 'をひらく（PDF）'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; b.replaceWith(a);
+  }).catch(e => { b.disabled = false; b.textContent = label + '（' + e + '）'; });
+}
 window.onD3 = () => { try { if (S.att) drawChart(); } catch (e) {} };
 function start(r){
   S.me = r.me; S.classes = r.classes; S.events = r.events || null; if (r.trialMsg) S.trialMsg = r.trialMsg;
