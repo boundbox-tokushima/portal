@@ -145,7 +145,8 @@ h2{font-size:15px;font-weight:700;color:var(--muted);margin:4px 0 0}
 .tabs a{font-size:14px;font-weight:500;border-radius:10px;padding:9px 12px;color:var(--ink)}
 .tabs a.on{background:var(--blue-bg);color:#1D4ED8;font-weight:700}
 .tabs a.pc{display:none}
-@media (min-width:760px){.tabs{flex:0 1 auto}.tabs a.pc{display:block}}
+@media (min-width:760px){.tabs{flex:0 1 auto}.tabs a{flex:none;white-space:nowrap}.tabs a.pc{display:block}}
+.tabs a{white-space:nowrap}
 .tile{position:relative;align-items:flex-start;justify-content:space-between;text-align:left;min-height:112px;padding:18px 16px;border-radius:16px;box-shadow:none;font-size:16px}
 .tile small{font-size:12px;font-weight:400}
 .ico,.tile.money .ico,.tile.evt .ico,.tile.pay .ico{width:auto;height:auto;background:transparent;border-radius:0}
