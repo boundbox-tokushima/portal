@@ -281,6 +281,7 @@ h2{font-size:15px;font-weight:700;color:var(--muted);margin:4px 0 0}
     </section>
     <section><h2 style="margin:0 0 4px">これからの予定（60日）</h2><p class="muted" style="margin:0">自分が呼ばれている予定には「参加する・未定・参加しない」のボタンが出ます。押すとみんなの画面に返事が出ます。</p>
       <div class="seg" role="group" aria-label="表示"><button type="button" id="vw-list" class="on">一覧</button><button type="button" id="vw-cal">カレンダー</button></div>
+      <div class="seg" role="group" aria-label="だれの予定"><button type="button" id="who-all">全員</button><button type="button" id="who-me">自分だけ</button></div>
       <div id="mcal" hidden></div>
       <div id="elist"><div class="loading">読み込み中…</div></div></section>
   </div>
@@ -292,7 +293,7 @@ h2{font-size:15px;font-weight:700;color:var(--muted);margin:4px 0 0}
 {
 const K = (new URLSearchParams(location.search).get('k') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40);
 const $ = id => document.getElementById(id);
-const S = {me: null, classes: [], roster: null, att: null, events: null, status: '', q: '', open: null, kind: '体験', month: null};
+const S = {only: (() => { try { return localStorage.getItem('bb_only_' + K) === '1'; } catch (e) { return false; } })(), me: null, classes: [], roster: null, att: null, events: null, status: '', q: '', open: null, kind: '体験', month: null};
 const API = 'https://script.google.com/macros/s/AKfycbyFdLn76kwcF-bK-FRLWmDosMjcCg0Ic8X2vwg3N-muHCkPYd8f4DGwwjIIPlfPLZ_r9A/exec';
 const call = (action, arg) => fetch(API + '?api=' + encodeURIComponent(action) + '&k=' + K + (arg === undefined ? '' : '&arg=' + encodeURIComponent(JSON.stringify(arg))), {credentials: 'omit'}).then(r => r.json(), () => { throw '通信できませんでした。電波を確かめて、もう一度試してください'; }).then(j => { if (!j.ok) throw j.error; return j.data; });
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -357,14 +358,21 @@ function setEvView(v){ S.evView = v; $('vw-list').classList.toggle('on', v === '
 $('vw-list').addEventListener('click', () => setEvView('list'));
 $('s-furistudio').addEventListener('change', () => { S.picks = []; drawPicks(); syncPicks && syncPicks(); $('slotList').replaceChildren(); });
 $('vw-cal').addEventListener('click', () => setEvView('cal'));
-function drawMcal(){ ['mcal', 'homecal'].forEach(id => { const b = $(id); if (b) b.replaceChildren(...buildMcal()); }); }
-function buildMcal(){
+
+function mineOf_(e){ if (e.mine) return true; const n = S.me && S.me.name; if (!n) return false;
+  const lines = String(e.desc || '').split('\n').filter(l => /^(担当|代講|知らせる人|登録)：/.test(l));
+  if (lines.some(l => l.split(/[：、,・→\s（）()]+/).includes(n))) return true;
+  return String(e.title || '').split(/[（）()→・\s【】]+/).includes(n); }
+function setWho_(){ const a = $('who-all'), m = $('who-me'); if (a) a.className = S.only ? '' : 'on'; if (m) m.className = S.only ? 'on' : ''; }
+setTimeout(() => { setWho_(); [['who-all', false], ['who-me', true]].forEach(([id, v]) => { const b = $(id); if (b) b.onclick = () => { S.only = v; try { localStorage.setItem('bb_only_' + K, v ? '1' : '0'); } catch (e) {} setWho_(); if (S.events) { drawEvents(); drawMcal(); } }; }); }, 0);
+function drawMcal(){ ['mcal', 'homecal'].forEach(id => { const b = $(id); if (b) b.replaceChildren(...buildMcal(id)); }); }
+function buildMcal(cid){
   if (!S.events) return [el('div', 'loading', '読み込み中…')];
   const now = new Date(); const base = new Date(now.getFullYear(), now.getMonth(), 1);
   if (!S.calMonth) S.calMonth = new Date(base);
   const m0 = S.calMonth; const y = m0.getFullYear(), mo = m0.getMonth();
   const key = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const by = {}; S.events.filter(e => !/・申請中】/.test(e.title)).forEach(e => { const k = e.start.slice(0, 10); (by[k] = by[k] || []).push(e); });  
+  const by = {}; S.events.filter(e => !/・申請中】/.test(e.title) && (cid !== 'mcal' || !S.only || mineOf_(e))).forEach(e => { const k = e.start.slice(0, 10); (by[k] = by[k] || []).push(e); });  
   const head = el('div', 'mc-head'); const prev = el('button', '', '‹'), next = el('button', '', '›');
   prev.setAttribute('aria-label', '前の月'); next.setAttribute('aria-label', '次の月');
   prev.disabled = m0 <= base; next.disabled = (y - base.getFullYear()) * 12 + mo - base.getMonth() >= 2;
@@ -653,7 +661,9 @@ function drawEvents(){
   const RS = {'参加': '○参加', '不参加': '×不参加', '未定': '△未定', '未回答': '未回答'};
   const WD = '日月火水木金土'; const out = []; let last = '';
   if (!S.events.length) out.push(el('div', 'card', 'これからの予定はまだありません'));
-  S.events.forEach(e => {
+  const evs = S.only ? S.events.filter(mineOf_) : S.events;
+  if (S.events.length && !evs.length) out.push(el('div', 'card', '自分の予定はありません（「全員」で全部見られます）'));
+  evs.forEach(e => {
     const s = new Date(e.start); const day = (s.getMonth() + 1) + '月' + s.getDate() + '日（' + WD[s.getDay()] + '）';
     if (day !== last) { out.push(el('div', 'day', day)); last = day; }
     const k = (e.title.match(/^【(.+?)(・申請中)?】/) || [])[1] || '';
