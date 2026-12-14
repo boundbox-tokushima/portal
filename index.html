@@ -162,8 +162,29 @@ h2{font-size:15px;font-weight:700;color:var(--muted);margin:4px 0 0}
 #homebody>h2{grid-column:1}
 #homebody>.grid{grid-column:1;grid-row:span 6;grid-template-columns:repeat(3,minmax(0,1fr))}
 #homebody>.card{grid-column:2}
+#homebody>#homecalwrap{grid-column:1}
 .tile{min-height:128px}
 }
+
+.seg{display:inline-flex;background:#E9ECF1;border-radius:10px;padding:3px;margin:12px 0 4px}
+.seg button{font:inherit;font-size:14px;border:0;background:transparent;padding:7px 16px;border-radius:8px;cursor:pointer;color:var(--ink)}
+.seg button.on{background:#FFF;font-weight:700;color:#1D4ED8}
+.mc-head{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
+.mc-head b{font-size:17px}
+.mc-head button{font:inherit;border:1px solid var(--line);background:#FFF;border-radius:10px;min-width:44px;min-height:40px;cursor:pointer}
+.mc-head button:disabled{opacity:.35}
+.mc{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mc .wd{font-size:12px;color:var(--muted);text-align:center;padding:2px 0}
+.mc .d{background:#FFF;border-radius:10px;min-height:76px;padding:4px;border:2px solid transparent;font:inherit;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:2px;color:var(--ink)}
+.mc .d.off{background:transparent;cursor:default}
+.mc .d.today{border-color:#BFD3FF}.mc .d.sel{border-color:var(--blue)}
+.mc .d .n{font-size:12px;font-weight:700}
+.mc .d .c{font-size:10px;line-height:1.3;color:#FFF;border-radius:4px;padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc .d .more{font-size:10px;color:var(--muted)}
+.mc-day{margin-top:10px;background:#FFF;border-radius:14px;padding:12px 14px}
+.mc-day .r{display:flex;gap:8px;align-items:baseline;padding:6px 0;border-bottom:1px solid #F0F1F4;font-size:14px}
+.mc-day .r:last-child{border-bottom:0}
+@media (min-width:760px){.mc .d{min-height:92px}.mc .d .c{font-size:11px}}
 </style>
 </head>
 <body>
@@ -189,6 +210,7 @@ h2{font-size:15px;font-weight:700;color:var(--muted);margin:4px 0 0}
       <a class="tile evt" href="#events"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg></span>イベント<small>発表会の座席・クラス紹介</small></a>
       <a class="tile pay" href="#pay"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 10h17M7 15h4"/></svg></span>支払明細<small>自分の分だけ・暗証番号</small></a>
     </div>
+    <section class="card" id="homecalwrap"><b>カレンダー</b><div id="homecal"><div class="loading">読み込み中…</div></div></section>
         <div class="card"><b>体験の予約が決まったら</b><p class="muted" style="margin:4px 0 8px">フォームのリンクをLINEで送ってください。フォームで「体験に来る日」まで入ると、カレンダーに入り、担当の先生に自動で知らせます。</p>
       <button class="btn" id="copyForm" type="button">文章とリンクをコピー</button> <button class="btn ghost" id="editMsg" type="button" hidden>文章を編集</button>
       <div id="msgBox" hidden style="margin-top:10px"><textarea id="msgText" rows="8" style="width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:12px"></textarea><p class="muted" style="margin:6px 0">{リンク} と書いた所に、フォームのリンクが入ります。</p><button class="btn" id="msgSave" type="button">保存</button> <button class="btn ghost" id="msgCancel" type="button">やめる</button></div>
@@ -256,6 +278,8 @@ h2{font-size:15px;font-weight:700;color:var(--muted);margin:4px 0 0}
       </form>
     </section>
     <section><h2 style="margin:0 0 4px">これからの予定（60日）</h2><p class="muted" style="margin:0">自分が呼ばれている予定には「参加する・未定・参加しない」のボタンが出ます。押すとみんなの画面に返事が出ます。</p>
+      <div class="seg" role="group" aria-label="表示"><button type="button" id="vw-list" class="on">一覧</button><button type="button" id="vw-cal">カレンダー</button></div>
+      <div id="mcal" hidden></div>
       <div id="elist"><div class="loading">読み込み中…</div></div></section>
   </div>
 </main>
@@ -323,6 +347,50 @@ function openPay(f, b){
     const url = URL.createObjectURL(new Blob([u], {type: 'application/pdf'}));
     const a = el('a', 'btn', label + 'をひらく（PDF）'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; b.replaceWith(a);
   }).catch(e => { b.disabled = false; b.textContent = label + '（' + e + '）'; });
+}
+ 
+S.evView = 'list';
+function setEvView(v){ S.evView = v; $('vw-list').classList.toggle('on', v === 'list'); $('vw-cal').classList.toggle('on', v === 'cal'); $('elist').hidden = v === 'cal'; $('mcal').hidden = v !== 'cal'; if (v === 'cal') drawMcal(); }
+$('vw-list').addEventListener('click', () => setEvView('list'));
+$('vw-cal').addEventListener('click', () => setEvView('cal'));
+function drawMcal(){ ['mcal', 'homecal'].forEach(id => { const b = $(id); if (b) b.replaceChildren(...buildMcal()); }); }
+function buildMcal(){
+  if (!S.events) return [el('div', 'loading', '読み込み中…')];
+  const now = new Date(); const base = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (!S.calMonth) S.calMonth = new Date(base);
+  const m0 = S.calMonth; const y = m0.getFullYear(), mo = m0.getMonth();
+  const key = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const by = {}; S.events.forEach(e => { const k = e.start.slice(0, 10); (by[k] = by[k] || []).push(e); });
+  const head = el('div', 'mc-head'); const prev = el('button', '', '‹'), next = el('button', '', '›');
+  prev.setAttribute('aria-label', '前の月'); next.setAttribute('aria-label', '次の月');
+  prev.disabled = m0 <= base; next.disabled = (y - base.getFullYear()) * 12 + mo - base.getMonth() >= 2;
+  prev.onclick = () => { S.calMonth = new Date(y, mo - 1, 1); S.calDay = null; drawMcal(); };
+  next.onclick = () => { S.calMonth = new Date(y, mo + 1, 1); S.calDay = null; drawMcal(); };
+  head.append(prev, el('b', '', y + '年' + (mo + 1) + '月'), next);
+  const grid = el('div', 'mc'); '日月火水木金土'.split('').forEach(w => grid.append(el('div', 'wd', w)));
+  const first = new Date(y, mo, 1).getDay(), days = new Date(y, mo + 1, 0).getDate();
+  for (let i = 0; i < first; i++) grid.append(el('div', 'd off', ''));
+  const tk = key(now);
+  for (let d = 1; d <= days; d++) {
+    const k = key(new Date(y, mo, d)); const evs = by[k] || [];
+    const b = el('button', 'd' + (k === tk ? ' today' : '') + (S.calDay === k ? ' sel' : '')); b.type = 'button';
+    b.setAttribute('aria-label', (mo + 1) + '月' + d + '日 予定' + evs.length + '件');
+    b.append(el('span', 'n', String(d)));
+    evs.slice(0, 3).forEach(e => { const kd = (e.title.match(/^【(.+?)(・申請中)?】/) || [])[1] || ''; const c = el('span', 'c', kd + (/・申請中】/.test(e.title) ? '?' : '') + ' ' + e.title.replace(/^【[^】]+】/, '').replace(/^(本校|板野校|阿南校)\s*/, '')); c.style.background = KIND[kd] || '#6B7280'; b.append(c); });
+    if (evs.length > 3) b.append(el('span', 'more', '+' + (evs.length - 3)));
+    b.onclick = () => { S.calDay = k; drawMcal(); };
+    grid.append(b);
+  }
+  const out = [head, grid];
+  if (S.calDay) {
+    const evs = by[S.calDay] || []; const dd = new Date(S.calDay + 'T00:00:00');
+    const p = el('div', 'mc-day'); p.append(el('b', '', (dd.getMonth() + 1) + '月' + dd.getDate() + '日（' + '日月火水木金土'[dd.getDay()] + '）'));
+    if (!evs.length) p.append(el('div', 'muted', '予定はありません'));
+    evs.forEach(e => { const kd = (e.title.match(/^【(.+?)(・申請中)?】/) || [])[1] || ''; const r = el('div', 'r'); const t = el('span', 'tg', kd + (/・申請中】/.test(e.title) ? '（申請中）' : '')); t.style.background = KIND[kd] || '#6B7280'; r.append(el('span', 'muted', e.allDay ? '終日' : e.start.slice(11, 16)), t, el('span', '', e.title.replace(/^【[^】]+】/, ''))); p.append(r); });
+    p.append(el('p', 'muted', '確定・取り消し・返事は「一覧」からできます。'));
+    out.push(p);
+  }
+  return out;
 }
 window.onD3 = () => { try { if (S.att) drawChart(); } catch (e) {} };
 function start(r){
@@ -617,6 +685,7 @@ function drawEvents(){
     out.push(it);
   });
   $('elist').replaceChildren(...out);
+  drawMcal();
   drawBadge();
 }
 function seenKey(){ return 'bb_seen_' + K; }
