@@ -613,6 +613,7 @@ function drawEvents(){
       });
       it.append(rr);
     }
+    { const who = (e.desc.match(/登録：([^\n]+)/) || [])[1] || ''; const cd = new Date(e.created); it.append(el('div', 'gs', '入力：' + (cd.getMonth() + 1) + '/' + cd.getDate() + ' ' + String(cd.getHours()).padStart(2, '0') + ':' + String(cd.getMinutes()).padStart(2, '0') + (who ? '（' + who + '）' : ''))); }
     out.push(it);
   });
   $('elist').replaceChildren(...out);
