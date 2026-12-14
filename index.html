@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BOUND BOX ポータル</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen&#43;Maru&#43;Gothic:wght@500;700;900&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto&#43;Sans&#43;JP:wght@400;500;700&amp;display=swap">
 <style>
  
 :root{--bg:#F3F5F9;--card:#FFF;--ink:#1F2937;--strong:#111827;--muted:#6B7280;--line:#E5E7EB;--blue:#2563EB;--blue-bg:#E0ECFF;--ok:#16A34A;--bad:#DC2626}
@@ -132,6 +132,37 @@ th{color:var(--muted);font-size:14px}
 .pin{font:inherit;font-size:28px;letter-spacing:12px;text-align:center;width:180px;padding:8px;border:1px solid var(--line);border-radius:12px}
 .paylist a,.paylist button{display:block;width:100%;text-align:left;margin:8px 0}
 .tile.evt .ico{background:#FCE7F3}.tile.evt .ico svg{stroke:#DB2777}
+
+ 
+:root{--bg:#F5F6F8;--line:#E8EAEE;--blue-bg:#EEF3FF}
+body{font-family:'Noto Sans JP','Hiragino Sans',sans-serif;font-size:16px}
+.top{box-shadow:none;border-bottom:1px solid var(--line);padding-top:12px;padding-bottom:12px}
+.ttl{font-size:20px;font-weight:700}
+.brand{letter-spacing:3px;font-weight:500}
+h2{font-size:15px;font-weight:700;color:var(--muted);margin:4px 0 0}
+.card{border-radius:16px;padding:18px 20px;box-shadow:none}
+.tabs{background:transparent;padding:0;gap:4px}
+.tabs a{font-size:14px;font-weight:500;border-radius:10px;padding:9px 12px;color:var(--ink)}
+.tabs a.on{background:var(--blue-bg);color:#1D4ED8;font-weight:700}
+.tabs a.pc{display:none}
+@media (min-width:760px){.tabs{flex:0 1 auto}.tabs a.pc{display:block}}
+.tile{position:relative;align-items:flex-start;justify-content:space-between;text-align:left;min-height:112px;padding:18px 16px;border-radius:16px;box-shadow:none;font-size:16px}
+.tile small{font-size:12px;font-weight:400}
+.ico,.tile.money .ico,.tile.evt .ico,.tile.pay .ico{width:auto;height:auto;background:transparent;border-radius:0}
+.ico svg,.tile.money .ico svg,.tile.evt .ico svg,.tile.pay .ico svg{width:26px;height:26px;stroke:var(--blue);stroke-width:1.8}
+.btn{border-radius:12px}
+.notice{display:flex;align-items:center;gap:14px;background:#FFF;border-radius:16px;padding:16px 18px;text-decoration:none;color:var(--ink);font-size:15px}
+.notice::before{content:"";width:10px;height:10px;border-radius:999px;background:var(--blue);flex:none}
+.notice span{flex:1}.notice b{color:var(--strong)}.notice i{font-style:normal;color:#1D4ED8;font-weight:700;font-size:14px}
+@media (min-width:960px){
+#homebody{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px 20px;align-items:start}
+#homebody>*{margin:0}
+#homebody>#notice{grid-column:1/-1}
+#homebody>h2{grid-column:1}
+#homebody>.grid{grid-column:1;grid-row:span 6;grid-template-columns:repeat(3,minmax(0,1fr))}
+#homebody>.card{grid-column:2}
+.tile{min-height:128px}
+}
 </style>
 </head>
 <body>
@@ -140,13 +171,14 @@ th{color:var(--muted);font-size:14px}
   <a class="home" href="#home"><span class="hi"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5"/></svg></span>
     <span><span class="brand">BOUND BOX</span><h1 class="ttl" id="ttl">ポータル</h1><span class="whoami" id="whoami"></span></span></a>
   <nav class="tabs" id="tabs" hidden>
-    <a href="#members" data-v="members">会員名簿</a><a href="#attendance" data-v="attendance" id="tab-att">動員</a><a href="#schedule" data-v="schedule">予定</a>
+    <a href="#members" data-v="members">会員名簿</a><a href="#attendance" data-v="attendance" id="tab-att">動員</a><a href="#schedule" data-v="schedule">予定</a><a href="#events" data-v="events" class="pc">イベント</a><a href="#pay" data-v="pay" class="pc">支払明細</a>
   </nav>
 </header>
 
 <main id="v-home" class="wrap">
   <div id="boot" class="loading">読み込み中…</div>
   <div id="homebody" hidden>
+    <a class="notice" id="notice" href="#schedule" hidden><span></span><i>見る ›</i></a>
     <h2>いつも使うもの</h2>
     <div class="grid">
       <a class="tile" href="#members"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.6.2 4.4 1.9 5 5.4"/></svg></span>会員名簿<small>体験→入会</small></a>
@@ -592,6 +624,8 @@ function drawBadge(){
   let seen = 0; try { seen = +localStorage.getItem(seenKey()) || 0; } catch (e) {}
   const n = S.events.filter(e => (boss && /・申請中】/.test(e.title)) || (e.canReply && (!e.myReply || e.myReply === '未回答')) || (seen && e.created > seen && e.mine)).length;
   document.querySelectorAll('.badge-n').forEach(x => x.remove());
+  const pend = boss ? S.events.filter(e => /・申請中】/.test(e.title)).length : 0;
+  const nt = $('notice'); if (nt) { nt.hidden = !n; nt.querySelector('span').innerHTML = pend ? '確定待ちの申請が <b>' + pend + '件</b> あります' : '新しいお知らせが <b>' + n + '件</b> あります'; }
   if (!n) return;
   const tab = document.querySelector('#tabs a[data-v="schedule"]'); if (tab) tab.append(el('span', 'badge-n', String(n)));
   const tile = document.querySelector('.tile[href="#schedule"]'); if (tile) tile.append(el('span', 'badge-n', String(n)));
