@@ -532,6 +532,9 @@ $('msgSave').addEventListener('click', () => { const b = $('msgSave'); b.disable
 
 function loadRoster(){ call('roster').then(r => { S.roster = r; drawRoster(); }).catch(e => { $('rlist').replaceChildren(el('div', 'err', e)); }); }
 const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/\s/g, '');
+
+function ageGrade(b){ const m = String(b || '').match(/(\d{4})[-\/年.](\d{1,2})[-\/月.](\d{1,2})/); if (!m) return ''; const d = new Date(+m[1], +m[2] - 1, +m[3]), t = new Date(); let age = t.getFullYear() - d.getFullYear(); if (t.getMonth() < d.getMonth() || (t.getMonth() === d.getMonth() && t.getDate() < d.getDate())) age--; if (age < 0 || age > 120) return ''; const fy = t.getMonth() >= 3 ? t.getFullYear() : t.getFullYear() - 1; const by = (d.getMonth() > 3 || (d.getMonth() === 3 && d.getDate() >= 2)) ? d.getFullYear() : d.getFullYear() - 1; const g = fy - by - 6; const gr = g >= 1 && g <= 6 ? '小' + g : g >= 7 && g <= 9 ? '中' + (g - 6) : g >= 10 && g <= 12 ? '高' + (g - 9) : g === 0 ? '年長' : g === -1 ? '年中' : g === -2 ? '年少' : ''; return age + '才' + (gr ? '・' + gr : ''); }
+function birthAge(b){ if (!b) return ''; const a = ageGrade(b); const m = String(b).match(/(\d{4})[-\/年.](\d{1,2})[-\/月.](\d{1,2})/); return (m ? m[1] + '/' + (+m[2]) + '/' + (+m[3]) : String(b)) + (a ? '（' + a + '）' : ''); }
 function drawRoster(){
   const R = S.roster || [];
   const n = f => R.filter(f).length;
@@ -545,16 +548,23 @@ function drawRoster(){
     const li = el('div', 'row' + (p.status === '体験' ? ' trial' : ''));
     const b = document.createElement('button'); b.type = 'button';
     const left = p.status === '会員' ? (() => { const d = el('span', 'no'); d.append(el('small', '', 'NO.'), document.createTextNode(p.no || '—')); return d; })() : el('span', 'badge ' + (p.status === '体験' ? 't' : 'p'), p.status);
-    const who = el('span', 'who'); who.append(el('strong', '', p.name), el('em', '', p.kana));
+    const who = el('span', 'who'); who.append(el('strong', '', p.name), el('em', '', p.kana + (ageGrade(p.birth) ? '　' + ageGrade(p.birth) : '')));
     const right = el('span', 'right'); if (p.campus) right.append(el('span', 'pill', p.campus));
     if (p.status === '体験' && p.trialDay) right.append(el('span', 'pill o', '体験 ' + String(p.trialDay).slice(5).replace('-', '/')));
-    if (p.applied) right.append(el('span', 'pill g', '入会の手続きあり'));
+    if (p.applied) right.append(el('span', 'pill g', p.noTrial ? '入会の手続きあり（体験の記録なし）' : '入会の手続きあり'));
     b.append(left, who, right); b.onclick = () => { S.open = S.open === p.id ? null : p.id; drawRoster(); };
     li.append(b);
     if (S.open === p.id) {
       const d = el('div', 'detail'); const dl = document.createElement('dl');
-      [['種類', p.kind], ['クラス', p.cls + (p.teacher ? '（' + p.teacher + '）' : '')], ['体験に来る日', p.trialDay], ['生年月日', p.birth], ['電話番号', p.tel], ['入会日', p.joined], ['メモ', p.memo]].forEach(([k, v]) => { if (!v) return; dl.append(el('dt', '', k), el('dd', '', v)); });
+      [['種類', p.kind], ['クラス', p.cls + (p.teacher ? '（' + p.teacher + '）' : '')], ['体験に来る日', p.trialDay], ['生年月日', birthAge(p.birth)], ['電話番号', p.tel], ['入会日', p.joined], ['メモ', p.memo]].forEach(([k, v]) => { if (!v) return; dl.append(el('dt', '', k), el('dd', '', v)); });
       d.append(dl);
+      if (p.noTrial && canEdit) {  
+        const box = el('div', 'btnrow'); const sel = document.createElement('select'); sel.setAttribute('aria-label', 'どの体験の人？');
+        sel.append(new Option('どの体験の人？（体験していなければ選ばない）', ''), ...R.filter(x => x.status === '体験' && !x.noTrial && !x.applied).map(x => new Option(x.name + '（' + (x.trialDay || '日にち未定') + '・' + (x.cls || '') + '）', x.id)));
+        const go = el('button', 'btn ghost', 'この体験の人とつなぐ'); go.type = 'button';
+        go.onclick = () => { if (!sel.value) { go.textContent = '先に選んでください'; return; } go.disabled = true; call('linkTrial', {enroll: p.id, trial: sel.value}).then(r => { S.roster = r; S.open = null; drawRoster(); }).catch(e => { go.disabled = false; go.textContent = e; }); };
+        box.append(sel, go); d.append(el('p', 'muted', '入会フォームが届きましたが、同じ電話番号・名前の体験の記録が見つかりません。体験した人なら、下から選んでつないでください。'), box);
+      }
       if (canEdit) {
         const row = el('div', 'btnrow');
         const act = (label, st, cls) => { const x = el('button', 'btn ' + (cls || ''), label); x.type = 'button'; x.onclick = () => { if (x.dataset.sure !== '1') { x.dataset.sure = '1'; x.textContent = 'もう一度押すと「' + st + '」にします'; return; } x.disabled = true; call('setStatus', {id: p.id, name: p.name, status: st}).then(r => { S.roster = r; drawRoster(); }).catch(e => { x.disabled = false; x.textContent = e; }); }; return x; };
@@ -683,6 +693,7 @@ function drawEvents(){
     if (waiting && S.me.canConfirm) { const ok = el('button', '', '確定する'); ok.style.color = '#16A34A'; ok.onclick = () => { if (pickSel && pickSel.value === '__') { ok.textContent = '振替日を選んでください'; return; } ok.disabled = true; call('confirmEvent', pickSel ? {id: e.id, pick: pickSel.value} : e.id).then(r => { S.events = r; drawEvents(); }).catch(err => { ok.disabled = false; ok.textContent = err; }); }; acts.append(ok); }
     if (S.me.role === '経営' || S.me.role === '運営' || e.desc.indexOf('登録：' + S.me.name) >= 0) { const del = el('button', '', '取り消す'); del.style.color = '#DC2626'; del.onclick = () => { if (del.dataset.sure !== '1') { del.dataset.sure = '1'; del.textContent = '本当に取り消す'; return; } del.disabled = true; call('deleteEvent', e.id).then(r => { S.events = r; drawEvents(); }).catch(err => { del.disabled = false; del.textContent = err; }); }; acts.append(del); }
     it.append(el('span', 't', e.allDay ? '終日' : pad(s.getHours()) + ':' + pad(s.getMinutes())), tg, el('span'), acts, el('div', 'nm', e.title.replace(/^【.+?】/, '')));
+    { const bd = (e.desc.match(/生年月日：([^\n]+)/) || [])[1]; if (bd) it.append(el('div', 'gs', 'お客さん：' + birthAge(bd.trim()))); }
     const decided = (e.desc.match(/振替日：([^\n]+)/) || [])[1];
     if (waiting && cands.length) it.append(el('div', 'gs', '振替の候補：' + cands.map(fmtC).join('／')));
     if (waiting && e.overlaps && e.overlaps.length) e.overlaps.forEach(w => it.append(el('div', 'gs warn', '⚠ ' + w)));
