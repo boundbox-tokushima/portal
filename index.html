@@ -242,6 +242,7 @@ h2{font-size:15px;font-weight:700;color:var(--muted);margin:4px 0 0}
   <div class="grid">
     <a class="tile evt" href="https://claude.ai/artifact/9sfCoNQxpWKBNcmJ2Ad6ZH" target="_blank" rel="noopener"><span class="ico"><svg viewBox="0 0 24 24"><path d="M6 11V7a2 2 0 012-2h8a2 2 0 012 2v4M4 11h16v4H4zM6 15v4M18 15v4"/></svg></span>座席・控え室<small>観覧席・控え室の割り当て</small></a>
     <a class="tile evt" href="https://claude.ai/artifact/5fCDvwJeub4paNPiVSQzy8" target="_blank" rel="noopener"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10.5l5-3v9l-5-3z"/></svg></span>クラス紹介映像<small>クラスごとの紹介</small></a>
+    <a class="tile evt" id="tile-light" href="https://claude.ai/artifact/HKMRxuaoqzcSMFGxtjjbxF" target="_blank" rel="noopener" hidden><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 3h6l1.5 6h-9zM8 9L4 20h16L16 9"/></svg></span>照明案シート<small>テスト中・ITSUJIだけに表示</small></a>
   </div>
   <p class="muted" style="margin-top:14px;font-size:14px">イベントのページは別の画面で開きます。</p>
 </main>
@@ -411,6 +412,7 @@ function start(r){
   $('boot').hidden = true; $('homebody').hidden = false; $('tabs').hidden = false;
   $('whoami').textContent = r.me.name + '（' + r.me.role + '）';
   { const mo = !!r.me.money; $('tile-money').hidden = !mo; $('tab-money').hidden = !mo; }  
+  $('tile-light').hidden = r.me.name !== 'ITSUJI';
   if (r.me.role === 'スタッフ') { $('tab-att').hidden = true; $('tile-att').hidden = true; }
   if (r.me.role === 'イントラ') { $('att-sub').textContent = '自分のクラス'; document.querySelectorAll('a[href="#members"]').forEach(a => { a.hidden = true; a.style.display = 'none'; }); if (location.hash === '#members') location.hash = '#home'; }
   setupSchedule();
